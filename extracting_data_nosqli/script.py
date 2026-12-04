@@ -23,6 +23,7 @@ LAB_GENERATOR = "https://portswigger.net/academy/labs/launch/4a6884ba4c15a878584
 
 
 def portswigger_login(session):
+    print(f"\n {' '*15} Logging in PortSwigger's platform")
     options = webdriver.ChromeOptions()
     options.add_argument("--headless=new")
     with webdriver.Chrome(options) as driver:
@@ -51,6 +52,7 @@ def portswigger_login(session):
                 domain=cookie["domain"],
                 path=cookie["path"]
             )
+    print(f"\n{' '*10} PortSwigger login successful and lab generated.\n")
 
     return lab_url
 
@@ -70,7 +72,7 @@ def lab_login(session, lab_url, user, password):
     # Printing username and emails logged in
     soup = BeautifulSoup(response.text, "html.parser")
     account = account.get_text() if(account := soup.find("p", id="username")) else None
-    print(f"{account}\n\n")
+    print(f"{' '*15}{account}\n\n")
 
 
 def get_password(session, endpoint):
@@ -146,7 +148,6 @@ def get_password(session, endpoint):
 
 def main():
     with requests.Session() as lab:
-
         # Portswigger login -> returns lab url
         lab_url = portswigger_login(lab)
 
@@ -159,12 +160,12 @@ def main():
         # Getting the password
         password = get_password(lab, endpoint)
 
-        # Final login, print the user logged on console
+        # Final login, prints the user logged on console
         lab_login(lab, lab_url, "administrator", password)
 
         # Showing the browser with the solved banner on the lab session
         with webdriver.Chrome() as driver:
-            driver.get(lab_url + "login")
+            driver.get(lab_url)
             time.sleep(5)
 
 
