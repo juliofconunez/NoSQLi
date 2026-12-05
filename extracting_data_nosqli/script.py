@@ -44,11 +44,9 @@ def portswigger_login(session):
         submit.wait_for(state="detached")
         
         # Generating lab
-        page.goto(LAB_GENERATOR)
-        lab_url = page.url
+        lab_url = page.goto(LAB_GENERATOR).url
 
-        # ## Extracting the session cookies to manage the rest of the lab with requests.
-        cookies = context.cookies()
+        # Extracting the session cookies to manage the rest of the lab with requests.
         for cookie in context.cookies():
             session.cookies.set(
                 cookie["name"],
