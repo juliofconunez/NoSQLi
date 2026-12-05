@@ -1,1 +1,5 @@
 .env
+pyproject.toml
+uv.lock
+__init__.py
+.python-version

@@ -3,49 +3,53 @@
 # dependencies = [
 #     "requests",
 #     "python-dotenv",
-#     "selenium",
+#     "playwright",
 #     "beautifulsoup4"
 # ]
 # ///
 
-import requests, string, time
+import requests, string, time, subprocess, sys
 from dotenv import load_dotenv; load_dotenv()
 from os import getenv
 from bs4 import BeautifulSoup
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from selenium import webdriver
-from selenium.webdriver.support.ui import WebDriverWait
-from selenium.webdriver.support import expected_conditions as EC
-from selenium.webdriver.common.by import By
+from playwright.sync_api import sync_playwright
 
 ACCOUNT_URL = "https://portswigger.net/users/youraccount"
 LAB_GENERATOR = "https://portswigger.net/academy/labs/launch/4a6884ba4c15a8785848b9e6bd721f6e7086c5ddfa9e3acce8d35f44effbca30?referrer=%2fweb-security%2fnosql-injection%2flab-nosql-injection-extract-data"
 
+subprocess.run(
+    [sys.executable, "-m", "playwright", "install", "chromium"],
+    check=True
+)
 
 def portswigger_login(session):
     print(f"\n {' '*15} Logging in PortSwigger's platform")
-    options = webdriver.ChromeOptions()
-    options.add_argument("--headless=new")
-    with webdriver.Chrome(options) as driver:
-        # PortSwigger Login
-        driver.get(ACCOUNT_URL)
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        context = browser.new_context()
+        page = context.new_page()
 
-        form = WebDriverWait(driver, 5).until(EC.presence_of_element_located((By.XPATH, "/html/body/div/main/section/div/div/div/form")))
-        username_field = driver.find_element(By.XPATH, "//*[@id='username']")
-        password_field = driver.find_element(By.XPATH, "//*[@id='password']")
-        
-        username_field.send_keys(getenv("username", ""))
-        password_field.send_keys(getenv("password", ""))
-        form.submit()
-        
-        WebDriverWait(driver, 5).until(EC.invisibility_of_element(form))
+        page.goto(ACCOUNT_URL)
+        submit = page.locator("xpath=/html/body/div/main/section/div/div/div/form/div[3]/button")
+        username_field = page.locator("xpath=//*[@id='username']")
+        password_field = page.locator("xpath=//*[@id='password']")
 
-        # Lab generator
-        driver.get(LAB_GENERATOR)
-        lab_url = driver.current_url
+        username_field.fill(getenv("username", ""))
+        password_field.fill(getenv("password", ""))
+        print("Username:", username_field.input_value())
+        print("Password filled:", bool(password_field.input_value()))
+
+        submit.click()
+        submit.wait_for(state="detached")
+        
+        # Generating lab
+        page.goto(LAB_GENERATOR)
+        lab_url = page.url
 
         # ## Extracting the session cookies to manage the rest of the lab with requests.
-        for cookie in driver.get_cookies():
+        cookies = context.cookies()
+        for cookie in context.cookies():
             session.cookies.set(
                 cookie["name"],
                 cookie["value"],
@@ -164,10 +168,12 @@ def main():
         lab_login(lab, lab_url, "administrator", password)
 
         # Showing the browser with the solved banner on the lab session
-        with webdriver.Chrome() as driver:
-            driver.get(lab_url)
-            time.sleep(5)
-
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=False)
+            page = browser.new_page()
+            page.goto(lab_url)
+            time.sleep(10)
+     
 
 if __name__ == "__main__":
     main()
